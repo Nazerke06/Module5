@@ -1,1 +1,28 @@
-spring.application.name=module5
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/user_service}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:1234}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    properties:
+      hibernate:
+        type:
+          preferred_uuid_jdbc_type: UUID
+  liquibase:
+    enabled: false
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+
+server:
+  # Default to 8083 for local runs; Docker compose sets SERVER_PORT=8082.
+  port: ${SERVER_PORT:8083}
+
+jwt:
+  private-key-location: ${JWT_PRIVATE_KEY_LOCATION:classpath:keys/private.pem}
+  public-key-location: ${JWT_PUBLIC_KEY_LOCATION:classpath:keys/public.pem}
+  ttl: ${JWT_TTL:PT1H}
