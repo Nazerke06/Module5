@@ -6,6 +6,7 @@ import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import lombok.RequiredArgsConstructor;
 import org.qazcodenarxoz.module5.config.JwtKeyConfig;
 import org.qazcodenarxoz.module5.config.JwtProperties;
 import org.qazcodenarxoz.module5.entity.User;
@@ -15,15 +16,12 @@ import java.time.Instant;
 import java.util.Date;
 
 @Service
+@RequiredArgsConstructor
 public class JwtService {
 
     private final JwtKeyConfig.RsaKeyProvider keys;
     private final JwtProperties props;
 
-    public JwtService(JwtKeyConfig.RsaKeyProvider keys, JwtProperties props) {
-        this.keys = keys;
-        this.props = props;
-    }
 
     public String generateToken(User user) {
         Instant now = Instant.now();
