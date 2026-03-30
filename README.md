@@ -1,73 +1,64 @@
-# user-service (To Do List)
+# To Do List & Auth Service
 
-Сервис отвечает за логин пользователя и выдачу JWT (RSA, RS256).
+Этот модуль реализует микросервис задач и управления пользователями на Java 21 + Spring Boot 3.x.
 
-## Запуск
+## Что реализовано по ТЗ
 
-```bash
-docker compose up --build
-```
+- **User Management**: Регистрация, логин и смена пароля.
+- **JWT Issuer**: Генерация токенов через RSA (Nimbus JOSE).
+- **PostgreSQL**: Хранение задач и пользователей (JPA.
+- **Flyway**: Миграция таблиц `users` (с поддержкой расширения `pgcrypto`) и `tasks`.
+- **Spring Security**: Защита эндпоинтов и хеширование паролей через `BCrypt`.
 
-После запуска сервис доступен на `http://localhost:8083`.
+## Настройка JWT
 
-## Дефолтные пользователи
+Для работы подписи используются RSA ключи:
+- **Приватный ключ**: `src/main/resources/keys/private.pem` (для подписи при логине).
+- **Публичный ключ**: `src/main/resources/keys/public.pem` (для проверки подписи).
 
-Пользователи создаются через Flyway при старте приложения (таблица `users`).
+**Обязательные claims в токене:**
+- `sub`: username пользователя.
+- `userId`: уникальный идентификатор из БД.
+- `role`: роль пользователя (`USER` или `MANAGER`).
+- `exp`: время истечения (настраивается через `jwt.ttl`).
 
-- `Nurtas` / `password` / `USER`
-- `Nazerke` / `password` / `USER`
-- `Aidos` / `password` / `MANAGER`
+---
 
-Пароли в БД хранятся как BCrypt-хэш (генерируются через `pgcrypto`).
+## API: Управление пользователями
 
-## API
+Все эндпоинты этой группы доступны по префиксу `/api/users`.
 
-### Логин
+### 1. Регистрация
+`POST /api/users/register`
+- Создает нового пользователя с ролью `USER`.
+- Пароль хешируется перед сохранением в БД.
 
-`POST /api/users/login`
+### 2. Аутентификация (Login)
+`POST /api/users/login` 
+- Проверяет `username` и `password`.
+- Возвращает JSON с полем `token`.
 
-```json
-{
-  "username": "Nurtas",
-  "password": "password"
-}
-```
+### 3. Смена пароля
+`POST /api/users/change-password`
+- Требует `username`, `oldPassword` (для проверки) и `newPassword`.
+- Обновляет дату в поле `updated_at`.
 
-Ответ:
+---
 
-```json
-{
-  "token": "eyJhbGciOiJSUzI1NiJ9..."
-}
-```
+## База данных и миграции
 
-JWT содержит claims:
+Используется PostgreSQL. Начальные данные создаются через Flyway:
+- `V1`: Создание таблицы `users`.
+- `V2`: Вставка дефолтных пользователей (`Nurtas`, `Nazerke`, `Aidos`) с использованием `crypt`.
+- `V3`: Добавление полей `created_at` и `updated_at`.
 
-- `sub`: username
-- `userId`: id пользователя
-- `role`: роль пользователя
-- `iat`: время выдачи
-- `exp`: срок действия
+## Запуск и тесты
 
-## Ключи JWT
-
-Ключи лежат в файлах и подключаются через `application.yml`:
-
-- `src/main/resources/keys/private.pem`
-- `src/main/resources/keys/public.pem`
-
-Для переопределения используйте переменные окружения:
-
-- `JWT_PRIVATE_KEY_LOCATION` (например `file:/run/secrets/jwt-private.pem`)
-- `JWT_PUBLIC_KEY_LOCATION`
-- `JWT_TTL` (например `PT1H`)
-
-## Тесты и покрытие
-
-```bash
-./mvnw test
-./mvnw verify
-```
-
-Jacoco check настроен на минимум `0.70` по `INSTRUCTION` покрытию.
-
+1. **Docker Compose**:
+   ```bash
+   docker compose up --build
+   ```
+2. **Тесты**:
+   ```bash
+   mvn test
+   ```

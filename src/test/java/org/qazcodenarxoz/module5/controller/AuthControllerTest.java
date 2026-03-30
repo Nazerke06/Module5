@@ -1,4 +1,4 @@
-package org.qazcodenarxoz.module5;
+package org.qazcodenarxoz.module5.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -51,7 +51,7 @@ class AuthControllerTest {
                 .build());
 
         String body = """
-                {"username":"Nurtas","password":"password"}
+                {"username":"Nazerke","password":"password"}
                 """;
 
         String json = mvc.perform(post("/api/users/login")
@@ -70,7 +70,7 @@ class AuthControllerTest {
         assertThat(jwt.verify(new RSASSAVerifier(keys.publicKey()))).isTrue();
 
         JWTClaimsSet claims = jwt.getJWTClaimsSet();
-        assertThat(claims.getSubject()).isEqualTo("Nurtas");
+        assertThat(claims.getSubject()).isEqualTo("Nazerke");
         assertThat(claims.getLongClaim("userId")).isEqualTo(saved.getId());
         assertThat(claims.getStringClaim("role")).isEqualTo("USER");
         assertThat(claims.getIssueTime()).isNotNull();
@@ -82,13 +82,13 @@ class AuthControllerTest {
     void login_wrongPassword_returns401() throws Exception {
         userRepository.deleteAll();
         userRepository.save(User.builder()
-                .username("Nurtas")
+                .username("Nazerke")
                 .password(passwordEncoder.encode("password"))
                 .role(Role.USER)
                 .build());
 
         String body = """
-                {"username":"Nurtas","password":"wrong"}
+                {"username":"Nazerke","password":"wrong"}
                 """;
 
         mvc.perform(post("/api/users/login")
@@ -106,6 +106,96 @@ class AuthControllerTest {
                 """;
 
         mvc.perform(post("/api/users/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void register_success_returns201() throws Exception {
+        userRepository.deleteAll();
+
+        String body = """
+            {"username":"NewUser","password":"password"}
+            """;
+
+        mvc.perform(post("/api/users/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated());
+
+        assertThat(userRepository.findByUsername("NewUser")).isPresent();
+    }
+
+    @Test
+    void register_duplicateUsername_returns409() throws Exception {
+        userRepository.deleteAll();
+        userRepository.save(User.builder()
+                .username("Nurtas")
+                .password(passwordEncoder.encode("password"))
+                .role(Role.USER)
+                .build());
+
+        String body = """
+            {"username":"Nurtas","password":"anotherPassword"}
+            """;
+
+        mvc.perform(post("/api/users/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void changePassword_success_returns204AndPasswordIsUpdated() throws Exception {
+        userRepository.deleteAll();
+        userRepository.save(User.builder()
+                .username("Nurtas")
+                .password(passwordEncoder.encode("oldPassword"))
+                .role(Role.USER)
+                .build());
+
+        String body = """
+            {"username":"Nurtas","oldPassword":"oldPassword","newPassword":"newPassword"}
+            """;
+
+        mvc.perform(post("/api/users/change-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isNoContent());
+
+        User updated = userRepository.findByUsername("Nurtas").orElseThrow();
+        assertThat(passwordEncoder.matches("newPassword", updated.getPassword())).isTrue();
+    }
+
+    @Test
+    void changePassword_wrongOldPassword_returns401() throws Exception {
+        userRepository.deleteAll();
+        userRepository.save(User.builder()
+                .username("Nurtas")
+                .password(passwordEncoder.encode("oldPassword"))
+                .role(Role.USER)
+                .build());
+
+        String body = """
+            {"username":"Nurtas","oldPassword":"wrong","newPassword":"newPassword"}
+            """;
+
+        mvc.perform(post("/api/users/change-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void changePassword_unknownUser_returns401() throws Exception {
+        userRepository.deleteAll();
+
+        String body = """
+            {"username":"Ghost","oldPassword":"oldPassword","newPassword":"newPassword"}
+            """;
+
+        mvc.perform(post("/api/users/change-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isUnauthorized());
